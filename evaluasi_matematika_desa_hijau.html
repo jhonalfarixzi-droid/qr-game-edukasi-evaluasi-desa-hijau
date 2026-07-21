@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aritmatika Quest: Evaluasi Misi Desa Hijau</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Playpen+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Fredoka', 'Playpen Sans', sans-serif;
+            background-color: #ecfdf5; /* Hijau mint lembut */
+            user-select: none;
+            overflow-x: hidden;
+        }
+        /* Efek Tampilan Konsol Kayu Ajaib */
+        .wood-panel {
+            background: linear-gradient(135deg, #a16207 0%, #78350f 100%);
+            border: 6px solid #451a03;
+            box-shadow: inset 0 4px 0 rgba(255,255,255,0.3), 0 12px 24px rgba(0,0,0,0.3);
+        }
+        /* Tombol Gelembung 3D Ceria */
+        .bubble-btn-amber {
+            background: linear-gradient(to bottom, #fbbf24 0%, #d97706 100%);
+            border-bottom: 6px solid #92400e;
+            transition: all 0.1s ease;
+        }
+        .bubble-btn-amber:active {
+            border-bottom-width: 2px;
+            transform: translateY(4px);
+        }
+        .bubble-btn-green {
+            background: linear-gradient(to bottom, #34d399 0%, #059669 100%);
+            border-bottom: 6px solid #065f46;
+            transition: all 0.1s ease;
+        }
+        .bubble-btn-green:active {
+            border-bottom-width: 2px;
+            transform: translateY(4px);
+        }
+        /* Animasi Mengambang Menggemaskan */
+        @keyframes float-animation {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(1deg); }
+        }
+        .cute-float {
+            animation: float-animation 3s infinite ease-in-out;
+        }
+        /* Getaran khusus saat jawaban salah */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .shake-active {
+            animation: shake 0.3s ease-in-out;
+        }
+        /* Media khusus cetak piagam */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printCertificateArea, #printCertificateArea * {
+                visibility: visible;
+            }
+            #printCertificateArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                border: none;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-6 relative">
+
+    <canvas id="confettiCanvas" class="absolute inset-0 pointer-events-none z-50"></canvas>
+
+    <!-- NOTIFIKASI ALARM BUATAN (BEBAS ALERT) -->
+    <div id="toastAlarm" class="hidden fixed top-6 left-1/2 -translate-x-1/2 bg-amber-500 text-white font-bold px-6 py-3.5 rounded-2xl shadow-2xl z-50 flex items-center gap-3 border-4 border-amber-600 animate-bounce">
+        <span class="text-2xl">⚠️</span>
+        <span id="toastAlarmText">Mohon tuliskan nama petualangmu dahulu!</span>
+    </div>
+
+    <!-- KONTAINER GAME UTAMA -->
+    <div id="mainQuestContainer" class="w-full max-w-5xl bg-white rounded-[2.5rem] border-8 border-emerald-700 shadow-2xl min-h-[640px] flex flex-col justify-between relative overflow-hidden">
+        
+        <div id="questHUD" class="hidden bg-emerald-800 text-white p-3 sm:p-4 flex flex-wrap justify-between items-center gap-3 border-b-4 border-emerald-900 z-10">
+            <div class="flex items-center gap-3">
+                <div class="bg-yellow-400 text-yellow-950 px-4 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm shadow flex items-center gap-2">
+                    <span class="text-lg cute-float">🎒</span> 
+                    <span id="hudPlayerName">Penjelajah Hijau</span>
+                </div>
+                <div class="bg-emerald-950 text-emerald-200 px-3 py-1 rounded-full text-xs font-bold border border-emerald-700">
+                    Evaluasi Pos: <span id="hudLevelText">1 / 15</span>
+                </div>
+            </div>
+
+            <!-- Progress Bar Rute Penyelamatan -->
+            <div class="flex-grow max-w-xs mx-4 hidden md:block">
+                <div class="w-full bg-emerald-950 rounded-full h-4 overflow-hidden border-2 border-emerald-900">
+                    <div id="hudProgressFill" class="bg-yellow-400 h-full w-0 transition-all duration-300"></div>
+                </div>
+            </div>
+
+            <!-- Statistik Skor Belajar -->
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-400 text-amber-950 px-4 py-1.5 rounded-2xl font-extrabold text-xs sm:text-sm shadow flex items-center gap-1.5">
+                    <i class="fa-solid fa-star text-orange-600 animate-spin"></i>
+                    <span>Poin:</span> <span id="hudScoreText">0</span>
+                </div>
+                <!-- Pengendali Bunyi Audio -->
+                <button onclick="toggleAudioMute()" class="w-10 h-10 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl flex items-center justify-center border-2 border-emerald-900 shadow transition-transform active:scale-95">
+                    <i id="audioBtnIcon" class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="questStartScreen" class="absolute inset-0 bg-emerald-950 flex items-center justify-center p-4 z-40 transition-opacity duration-300">
+            <div class="bg-white border-8 border-yellow-400 rounded-[3rem] p-6 sm:p-10 max-w-md w-full text-center shadow-2xl relative">
+                <div class="text-7xl mb-4 cute-float">🌳🦖🐒</div>
+                <h1 class="text-3xl font-extrabold text-emerald-900 leading-none">ARITMATIKA QUEST</h1>
+                <p class="text-[11px] text-emerald-700 font-extrabold uppercase tracking-widest mt-1.5 mb-6">Latihan Evaluasi Konsep • SDN Mekarmukti 02</p>
+                
+                <div class="space-y-4">
+                    <input type="text" id="playerNameField" placeholder="Masukkan nama panggilanmu..." maxlength="12" 
+                           class="w-full p-3.5 rounded-2xl border-4 border-emerald-800 bg-emerald-50/50 text-center text-lg font-bold text-emerald-900 focus:outline-none placeholder:text-emerald-800/40">
+                    
+                    <button onclick="launchQuest()" class="bubble-btn-amber w-full py-4 text-white text-lg font-extrabold rounded-2xl uppercase tracking-wider text-shadow">
+                        Mulai Misi Penyelamatan! <i class="fa-solid fa-circle-play ml-1"></i>
+                    </button>
+                </div>
+                <p class="text-[9px] text-emerald-800/60 mt-6 font-bold uppercase tracking-wider">Dibimbing oleh: Riska Novitasari, S.Pd</p>
+            </div>
+        </div>
+
+        <div id="questMainStage" class="flex-grow grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 sm:p-6 bg-emerald-50/40">
+            
+            <!-- ====== SEKTOR KIRI: DOKUMENTASI PETA PROGRESIF (CANVAS) ====== -->
+            <div class="lg:col-span-5 bg-emerald-900/10 rounded-3xl p-4 border-4 border-emerald-800/20 flex flex-col items-center justify-between min-h-[260px] relative">
+                <div class="absolute top-2 left-3 bg-emerald-800 text-white text-[9px] px-2.5 py-1 rounded-full font-extrabold uppercase tracking-widest z-10">
+                    <i class="fa-solid fa-map-location-dot mr-1 text-yellow-300"></i> Peta Hutan Progresif
+                </div>
+
+                <!-- Canvas Visualisasi Jalur Petualangan -->
+                <div class="w-full flex-grow flex items-center justify-center mt-6">
+                    <canvas id="questMapCanvas" width="340" height="210" class="w-full max-w-[340px] aspect-[34/21] bg-white rounded-2xl border-4 border-emerald-700/30 shadow-inner"></canvas>
+                </div>
+
+                <!-- Papan Instruksi Guru Virtual (Riska Novitasari, S.Pd) -->
+                <div class="w-full mt-3 flex items-center gap-3 bg-white p-3 rounded-2xl border-2 border-emerald-700/20 shadow-sm">
+                    <div class="text-4xl cute-float">👩‍🏫</div>
+                    <div class="flex-grow text-left">
+                        <p class="text-emerald-800 text-[11px] font-extrabold">Riska Novitasari, S.Pd berkata:</p>
+                        <p id="tutorSpeechBubble" class="text-gray-700 text-[11px] leading-tight font-semibold">Gunakan logika hebatmu untuk membantu Roni dan Sari melintasi pos ini!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ====== SEKTOR KANAN: PAPAN SOAL DAN INPUT JAWABAN ====== -->
+            <div id="questControlPanel" class="lg:col-span-7 flex flex-col justify-between space-y-4">
+                
+                <!-- Kartu Pertanyaan -->
+                <div class="bg-yellow-50 p-5 rounded-3xl border-4 border-yellow-200 shadow-md flex-grow flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute top-0 right-4 w-12 h-14 bg-emerald-600 rounded-b-xl shadow flex items-center justify-center text-white font-extrabold text-xs">MISI</div>
+                    
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span id="questionTopicBadge" class="text-[10px] bg-emerald-200 text-emerald-800 font-extrabold px-3 py-1 rounded-full uppercase tracking-wider border border-emerald-300">MATERI EVALUASI</span>
+                            <span id="streakBadge" class="hidden text-xs bg-orange-500 text-white font-extrabold px-2.5 py-1 rounded-full animate-pulse"><i class="fa-solid fa-fire mr-1"></i>Combo Beruntun!</span>
+                        </div>
+                        <p id="questionTextContent" class="text-gray-800 text-sm sm:text-base font-extrabold leading-relaxed pr-8">Mengambil data tantangan dari pos penyelamatan...</p>
+                    </div>
+
+                    <!-- Tempat Rumus/Formula Khusus MathML -->
+                    <div id="questionMathBox" class="hidden my-3 bg-white p-3 rounded-2xl border border-yellow-200 text-center text-xl font-bold text-emerald-800"></div>
+                </div>
+
+                <!-- PILIHAN JAWABAN GANDA (MCQ) -->
+                <div id="mcqContainerBox" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Tombol di-generate via JavaScript -->
+                </div>
+
+                <!-- FORM INPUT JAWABAN ESAI -->
+                <div id="essayContainerBox" class="hidden space-y-3 bg-emerald-800/5 p-4 rounded-3xl border-4 border-emerald-800/20">
+                    <p class="text-emerald-950 text-xs font-extrabold"><i class="fa-solid fa-pen-nib mr-1"></i> Selesaikan Bersusun di Coretan & Ketik Angka Akhir:</p>
+                    <input type="text" id="essayValueField" placeholder="Ketik hasil angka akhir saja (Contoh: 15)" 
+                           class="w-full p-3.5 rounded-2xl border-4 border-emerald-600 bg-white font-extrabold text-center text-lg focus:outline-none focus:ring-4 focus:ring-emerald-300">
+                    
+                    <textarea id="essayProcessField" rows="2" placeholder="Tuliskan caramu mendapatkan jawaban (Contoh: Karena 5 tidak bisa dikurang 8, jadi pinjam...)"
+                              class="w-full p-3 rounded-2xl border-2 border-emerald-700/20 bg-white text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-300 font-semibold"></textarea>
+                    
+                    <button onclick="submitQuestEssay()" class="bubble-btn-green text-white font-extrabold w-full py-3.5 rounded-2xl uppercase tracking-wider text-sm">
+                        Kirim Jawaban Evaluasi <i class="fa-solid fa-circle-check ml-1"></i>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <div id="reactionModalBox" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+            <div id="reactionCard" class="bg-white rounded-[2.5rem] p-8 border-8 max-w-sm w-full text-center shadow-2xl relative transform scale-90 opacity-0 transition-all duration-300">
+                <div id="reactionEmoji" class="text-7xl mb-4 cute-float">🎉</div>
+                <h2 id="reactionTitleText" class="text-2xl font-extrabold mb-1">Berhasil!</h2>
+                <p id="reactionBodyText" class="text-gray-600 text-xs sm:text-sm mb-6 font-semibold">Tindakan hebat untuk menyeimbangkan ekosistem!</p>
+                
+                <button id="reactionNextBtn" onclick="advanceToNextQuest()" class="bubble-btn-amber text-white font-bold py-3.5 px-8 rounded-2xl shadow w-full uppercase tracking-wider">
+                    Lanjut Misi <i class="fa-solid fa-circle-arrow-right ml-1"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-emerald-900 p-3 text-center text-[10px] text-emerald-200 border-t-2 border-emerald-950 rounded-b-2xl flex justify-between items-center px-4">
+            <span class="font-bold">Misi Evaluasi Komprehensif Berbasis ESD (Kognitif & Sikap Sosial)</span>
+            <button onclick="requestTutorHelp()" class="bg-yellow-400 hover:bg-yellow-300 text-yellow-950 font-extrabold px-3.5 py-1 rounded-full text-[10px] shadow-md transition-all active:scale-95">
+                <i class="fa-solid fa-lightbulb mr-1 text-orange-600 animate-pulse"></i> Tanya Kak Riska
+            </button>
+        </div>
+    </div>
+
+    <div id="printCertificateArea" class="hidden bg-white text-gray-800 p-8 rounded-[2rem] border-[12px] border-emerald-600 shadow-2xl max-w-2xl w-full text-center relative font-serif">
+        <div class="absolute top-4 left-4 text-emerald-600 text-4xl">🌱</div>
+        <div class="absolute top-4 right-4 text-emerald-600 text-4xl">🌱</div>
+        
+        <p class="text-emerald-800 text-xs font-extrabold tracking-widest uppercase font-sans">Laporan Kelulusan Evaluasi Mandiri</p>
+        <h2 class="text-2xl font-extrabold text-emerald-950 mt-1 mb-2 font-sans">PIAGAM PENYELAMAT DESA HIJAU</h2>
+        <p class="text-xs italic text-gray-500 my-2">Dengan penuh penghargaan diberikan kepada:</p>
+        
+        <h1 id="certPlayerName" class="text-3xl font-extrabold text-emerald-900 underline my-4 uppercase tracking-wider">-</h1>
+        
+        <p class="text-xs text-gray-600 max-w-md mx-auto leading-relaxed mb-6 font-sans">
+            Telah berhasil menyelesaikan 15 Pos Evaluasi Operasi Aritmatika Penjumlahan & Pengurangan berbasis Pendidikan untuk Pembangunan Berkelanjutan (ESD) di SDN Mekarmukti 02 dengan sangat teliti.
+        </p>
+
+        <div class="grid grid-cols-2 gap-4 max-w-sm mx-auto mb-6 text-sm font-sans">
+            <div class="bg-emerald-50 p-2 rounded-xl border border-emerald-200">
+                <p class="text-[10px] text-emerald-800 uppercase font-bold">Skor Evaluasi</p>
+                <p id="certTotalScore" class="text-lg font-extrabold text-emerald-950">-</p>
+            </div>
+            <div class="bg-yellow-50 p-2 rounded-xl border border-yellow-200">
+                <p class="text-[10px] text-yellow-800 uppercase font-bold">Gelar Juara</p>
+                <p id="certAchievementGelar" class="text-xs font-extrabold text-yellow-950">-</p>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-end px-8 text-xs font-sans mt-8 text-gray-500 font-bold">
+            <div class="text-left">
+                <p>Tutor Pendamping:</p>
+                <p class="font-extrabold text-gray-800 mt-6">Riska Novitasari, S.Pd</p>
+            </div>
+            <div class="text-right">
+                <p>Kepala Hutan Angka:</p>
+                <p class="font-extrabold text-gray-800 mt-6">Kiki si Monyet 🐒</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let browserAudioCtx = null;
+        let isAudioMuted = false;
+
+        function playSynthBeep(freq, duration, type = "sine", delay = 0) {
+            if (isAudioMuted) return;
+            try {
+                if (!browserAudioCtx) {
+                    browserAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                setTimeout(() => {
+                    const oscNode = browserAudioCtx.createOscillator();
+                    const gainNode = browserAudioCtx.createGain();
+                    oscNode.type = type;
+                    oscNode.frequency.setValueAtTime(freq, browserAudioCtx.currentTime);
+                    
+                    gainNode.gain.setValueAtTime(0.12, browserAudioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, browserAudioCtx.currentTime + duration);
+                    
+                    oscNode.connect(gainNode);
+                    gainNode.connect(browserAudioCtx.destination);
+                    oscNode.start();
+                    oscNode.stop(browserAudioCtx.currentTime + duration);
+                }, delay * 1000);
+            } catch (e) {
+                console.log("Web Audio API diblokir oleh browser sebelum aksi interaksi langsung.");
+            }
+        }
+
+        const retroSoundLibrary = {
+            click: () => playSynthBeep(450, 0.08, "triangle"),
+            correct: () => {
+                playSynthBeep(523.25, 0.1, "sine", 0); 
+                playSynthBeep(659.25, 0.1, "sine", 0.08); 
+                playSynthBeep(783.99, 0.1, "sine", 0.16); 
+                playSynthBeep(1046.50, 0.25, "sine", 0.24); 
+            },
+            wrong: () => {
+                playSynthBeep(210, 0.15, "sawtooth", 0);
+                playSynthBeep(135, 0.25, "sawtooth", 0.1);
+            },
+            hint: () => {
+                playSynthBeep(600, 0.08, "sine", 0);
+                playSynthBeep(900, 0.12, "sine", 0.08);
+            },
+            jingle: () => {
+                const notesList = [261, 329, 392, 523, 659, 783, 1046];
+                notesList.forEach((n, i) => playSynthBeep(n, 0.2, "triangle", i * 0.1));
+            }
+        };
+
+        function toggleAudioMute() {
+            isAudioMuted = !isAudioMuted;
+            const icon = document.getElementById("audioBtnIcon");
+            icon.className = isAudioMuted ? "fa-solid fa-volume-xmark" : "fa-solid fa-volume-high";
+            retroSoundLibrary.click();
+        }
+
+        const evaluationQuestions = [
+            // PILIHAN GANDA (10 SOAL)
+            {
+                type: "mcq",
+                topic: "Lambang Bilangan",
+                question: "Roni sedang mendata jumlah bibit pohon pelindung di pembibitan SDN Mekarmukti 02. Angka \"Empat ratus sembilan belas\" ditulis dalam bentuk lambang bilangan sebagai...",
+                options: ["409", "419", "491", "914"],
+                correct: 1,
+                hint: "Tuliskan ratusan di depan (4), diikuti belasan sembilan belas (19).",
+                visualType: "numbers_esd"
+            },
+            {
+                type: "mcq",
+                topic: "Daur Ulang",
+                question: "Sari berhasil mengumpulkan 142 kardus bekas untuk didaur ulang. Warga sekitar yang peduli menyumbangkan lagi 69 kardus. Berapa jumlah total kardus yang terkumpul untuk didaur ulang?",
+                options: ["201 kardus", "209 kardus", "211 kardus", "215 kardus"],
+                correct: 2,
+                hint: "Lakukan penjumlahan bersusun menyimpan: 142 + 69.",
+                visualType: "recycling_cardboard"
+            },
+            {
+                type: "mcq",
+                topic: "Konsumsi Sehat",
+                question: "Kebun sekolah panen 350 buah jeruk organik yang kaya vitamin C. Sebanyak 165 buah dibagikan kepada anak-anak panti asuhan terdekat. Berapa buah jeruk yang tersisa di sekolah?",
+                options: ["185 buah", "195 buah", "215 buah", "225 buah"],
+                correct: 0,
+                hint: "Lakukan pengurangan dengan cara meminjam puluhan: 350 - 165.",
+                visualType: "oranges_sharing"
+            },
+            {
+                type: "mcq",
+                topic: "Edukasi Satwa",
+                question: "Kak Riska membawa 58 buku mewarnai bertema satwa langka yang harus dilindungi. Roni membagikan 29 buku ke teman-temannya di kelas. Berapa sisa buku mewarnai yang dipegang Kak Riska?",
+                options: ["25 buku", "29 buku", "31 buku", "39 buku"],
+                correct: 1,
+                hint: "Hitung pengurangan bersusun meminjam: 58 - 29.",
+                visualType: "wildlife_books"
+            },
+            {
+                type: "mcq",
+                topic: "Pupuk Organik",
+                question: "Di stasiun pengolahan kompos mandiri, ada 74 karung pupuk tanah subur. Hari ini, petani lokal membeli 38 karung pupuk. Berapa karung pupuk organik yang tersisa di stasiun?",
+                options: ["34 karung", "35 karung", "36 karung", "46 karung"],
+                correct: 2,
+                hint: "Lakukan pengurangan bersusun: 74 - 38.",
+                visualType: "organic_fertilizer"
+            },
+            {
+                type: "mcq",
+                topic: "Relasi Operasi",
+                question: "Kak Riska meminta Sari menghitung operasi pengurangan 12 - 4. Operasi penjumlahan manakah di bawah ini yang memiliki nilai hasil akhir yang sama dengannya?",
+                options: ["5 + 3", "9 - 2", "6 + 1", "10 - 3"],
+                correct: 0,
+                hint: "Hitung dulu 12 - 4 = 8. Cari opsi yang hasil jumlahnya juga bernilai 8.",
+                visualType: "math_relation"
+            },
+            {
+                type: "mcq",
+                topic: "Garis Bilangan",
+                question: "Di atas garis bilangan di tanah lapang, Sari melangkah mundur dari angka 35 sebanyak 18 langkah. Di titik angka berapakah Sari berdiri sekarang?",
+                options: ["16", "17", "18", "19"],
+                correct: 1,
+                hint: "Sari berada di titik 35 - 18. Kurangkan 18 langkah ke belakang.",
+                visualType: "jungle_steps"
+            },
+            {
+                type: "mcq",
+                topic: "Operasi Campuran",
+                question: "Mari kita selesaikan tantangan operasi hitung campuran pada papan tulis: 180 + 35 - 70. Hasil akhirnya adalah...",
+                options: ["135", "145", "155", "165"],
+                correct: 1,
+                hint: "Jumlahkan terlebih dahulu: 180 + 35 = 215. Baru kurangkan: 215 - 70.",
+                visualType: "blackboard_math"
+            },
+            {
+                type: "mcq",
+                topic: "Translasi Cerita",
+                question: "Manakah cerita kehidupan sehari-hari di bawah ini yang paling tepat menggambarkan bentuk matematika pengurangan 80 - 25?",
+                options: [
+                    "Roni menanam 80 benih pohon mahoni, lalu membeli lagi 25 benih baru.",
+                    "Sari mengumpulkan 80 botol kaca bekas, dan memberikan 25 botol kepada adiknya.",
+                    "Budi memilah 25 sampah plastik dan mendapatkan hadiah tambahan 80 plastik.",
+                    "Kakak memanen 80 mangga sehat dan menyimpannya bersama 25 buah jeruk."
+                ],
+                correct: 1,
+                hint: "Pengurangan terjadi ketika sekumpulan benda harian berkurang karena dibagikan atau hilang.",
+                visualType: "story_translation"
+            },
+            {
+                type: "mcq",
+                topic: "Metode Berhitung",
+                question: "Sari menghitung penjumlahan 14 + 19 dengan bantuan batu kerikil di halaman, sedangkan Roni menggunakan metode bersusun pendek di kertas. Bagaimana hasil jawaban mereka?",
+                options: [
+                    "Batu kerikil menghasilkan nilai yang lebih sedikit.",
+                    "Hasil jawaban Roni di kertas pasti jauh lebih banyak.",
+                    "Kedua metode tersebut menghasilkan nilai jawaban akhir sama, yaitu 33.",
+                    "Cara menghitung dengan kerikil tidak sah dalam matematika."
+                ],
+                correct: 2,
+                hint: "Metode apa pun yang digunakan, jika perhitungannya teliti, hasilnya pasti tetap sama.",
+                visualType: "counting_methods"
+            },
+            // ESAI (5 SOAL)
+            {
+                type: "essay",
+                topic: "Penyelamatan Plastik",
+                question: "Ayo selamatkan lingkungan dari sampah plastik! Sari mengumpulkan 15 botol plastik bekas di pinggir sungai, sementara Roni mengumpulkan 17 botol plastik. Berapa jumlah botol plastik yang mereka amankan dari sungai?",
+                correct: "32",
+                hint: "Jumlahkan botol plastik Sari dan Roni: 15 + 17.",
+                visualType: "river_cleaning"
+            },
+            {
+                type: "essay",
+                topic: "Cara Bersusun",
+                question: "Tentukan hasil akhir dari operasi pengurangan bersusun pendek berikut ini: 83 dikurangi 48. Tuliskan jawaban berupa angka hasil akhir saja!",
+                correct: "35",
+                hint: "Karena 3 kurang dari 8, pinjam 1 puluhan dari angka 8 menjadi 13 - 8 = 5.",
+                visualType: "math_subtraction"
+            },
+            {
+                type: "essay",
+                topic: "Kudapan Sehat",
+                question: "Mendukung petani lokal! Ibu berbelanja buah sehat di pasar tradisional terdekat. Ibu membeli 26 buah pisang mas lokal dan 19 buah manggis manis. Berapa total buah sehat yang dibeli Ibu?",
+                correct: "45",
+                hint: "Lakukan penjumlahan bersusun menyimpan: 26 + 19.",
+                visualType: "local_market"
+            },
+            {
+                type: "essay",
+                topic: "Literasi Lingkungan",
+                question: "Di rak baca kelas, terdapat 52 buku dongeng pelestarian alam. Sebanyak 27 buku sedang dipinjam oleh siswa untuk dibaca bersama keluarga di rumah. Berapa sisa buku di rak baca kelas?",
+                correct: "25",
+                hint: "Lakukan pengurangan meminjam: 52 - 27.",
+                visualType: "classroom_library"
+            },
+            {
+                type: "essay",
+                topic: "Pengomposan Sampah",
+                question: "Kiki si Monyet membantu mengumpulkan bahan organik untuk diolah menjadi pupuk kompos: 1.150 gram sisa sayuran dapur, 2.000 gram daun kering kering, dan 850 gram sisa buah segar. Berapa gram total berat bahan kompos tersebut?",
+                correct: "4000",
+                hint: "Jumlahkan berat ketiga bahan tersebut: 1150 + 2000 + 850.",
+                visualType: "compost_scale"
+            }
+        ];
+
+        let activeState = {
+            playerName: "Penjelajah Hijau",
+            questionIndex: 0,
+            score: 0,
+            consecutiveStreak: 0,
+            hintsCounter: 0,
+            modalActionType: "" // Menampung langkah setelah modal ditutup ("next", "retry")
+        };
+
+        const mapCanvas = document.getElementById("questMapCanvas");
+        const mapCtx = mapCanvas.getContext("2d");
+
+        // Toast Kustom Alarm
+        function playToastAlarm(message) {
+            const alarmDiv = document.getElementById("toastAlarm");
+            document.getElementById("toastAlarmText").innerText = message;
+            alarmDiv.classList.remove("hidden");
+            setTimeout(() => {
+                alarmDiv.classList.add("hidden");
+            }, 3000);
+        }
+
+        function launchQuest() {
+            const inputName = document.getElementById("playerNameField").value.trim();
+            if (inputName === "") {
+                retroSoundLibrary.wrong();
+                playToastAlarm("Ayo masukkan namamu dulu untuk dicantumkan di sertifikat!");
+                return;
+            }
+            activeState.playerName = inputName;
+            document.getElementById("hudPlayerName").innerText = inputName;
+
+            // Sembunyikan Landing Screen
+            const screen = document.getElementById("questStartScreen");
+            screen.classList.add("opacity-0");
+            setTimeout(() => {
+                screen.classList.add("hidden");
+            }, 300);
+
+            // Munculkan HUD Atas
+            document.getElementById("questHUD").classList.remove("hidden");
+
+            // Reset Game State
+            activeState.questionIndex = 0;
+            activeState.score = 0;
+            activeState.consecutiveStreak = 0;
+            activeState.hintsCounter = 0;
+
+            loadActiveQuest();
+            retroSoundLibrary.jingle();
+        }
+
+        function updateQuestHUD() {
+            document.getElementById("hudLevelText").innerText = `${activeState.questionIndex + 1} / ${evaluationQuestions.length}`;
+            document.getElementById("hudScoreText").innerText = activeState.score;
+
+            // Progress Fill Bar
+            const percentWidth = (activeState.questionIndex / evaluationQuestions.length) * 100;
+            document.getElementById("hudProgressFill").style.width = `${percentWidth}%`;
+
+            // Atur Combo Streak Badge
+            const streakElement = document.getElementById("streakBadge");
+            if (activeState.consecutiveStreak >= 2) {
+                streakElement.innerText = `Streak x${activeState.consecutiveStreak}!`;
+                streakElement.classList.remove("hidden");
+            } else {
+                streakElement.classList.add("hidden");
+            }
+        }
+
+        function loadActiveQuest() {
+            updateQuestHUD();
+            const currentQuest = evaluationQuestions[activeState.questionIndex];
+
+            document.getElementById("questionTopicBadge").innerText = currentQuest.topic;
+            document.getElementById("questionTextContent").innerText = currentQuest.question;
+
+            const mcqBox = document.getElementById("mcqContainerBox");
+            const essayBox = document.getElementById("essayContainerBox");
+
+            if (currentQuest.type === "mcq") {
+                mcqBox.classList.remove("hidden");
+                essayBox.classList.add("hidden");
+                renderQuestMcq(currentQuest);
+            } else {
+                mcqBox.classList.add("hidden");
+                essayBox.classList.remove("hidden");
+                document.getElementById("essayValueField").value = "";
+                document.getElementById("essayProcessField").value = "";
+            }
+
+            // Atur instruksi default Kak Riska
+            document.getElementById("tutorSpeechBubble").innerText = `Pos Evaluasi ke-${activeState.questionIndex + 1}: Skenario tentang ${currentQuest.topic}. Kerjakan dengan tenang, ya!`;
+
+            // Gambar update peta visual di Canvas
+            drawQuestPathMap(currentQuest.visualType);
+        }
+
+        function renderQuestMcq(quest) {
+            const mcqBox = document.getElementById("mcqContainerBox");
+            mcqBox.innerHTML = "";
+            const answerLabels = ["A", "B", "C", "D"];
+
+            quest.options.forEach((opt, index) => {
+                const btn = document.createElement("button");
+                btn.className = "bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold p-3 rounded-2xl border-b-4 border-emerald-700 text-left transition-all flex items-center gap-3 active:scale-95 text-xs sm:text-sm";
+                btn.onclick = () => checkQuestMcq(index);
+
+                const labelBadge = document.createElement("span");
+                labelBadge.className = "w-7 h-7 rounded-full bg-yellow-400 border-2 border-emerald-950 flex items-center justify-center font-extrabold text-emerald-950 flex-shrink-0 text-xs";
+                labelBadge.innerText = answerLabels[index];
+
+                const textSpan = document.createElement("span");
+                textSpan.innerText = opt;
+
+                btn.appendChild(labelBadge);
+                btn.appendChild(textSpan);
+                mcqBox.appendChild(btn);
+            });
+        }
+
+        function requestTutorHelp() {
+            retroSoundLibrary.hint();
+            const currentQuest = evaluationQuestions[activeState.questionIndex];
+            document.getElementById("tutorSpeechBubble").innerText = `Petunjuk Kak Riska: ${currentQuest.hint}`;
+            activeState.hintsCounter++;
+
+            // Highlight kilasan emas tipis di Canvas
+            mapCtx.fillStyle = "rgba(251, 191, 36, 0.15)";
+            mapCtx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
+        }
+
+        function checkQuestMcq(index) {
+            const currentQuest = evaluationQuestions[activeState.questionIndex];
+            const isCorrect = index === currentQuest.correct;
+
+            if (isCorrect) {
+                applyCorrectReward();
+            } else {
+                applyWrongFeedback(`Pilihan yang tepat: ${currentQuest.options[currentQuest.correct]}`);
+            }
+        }
+
+        function submitQuestEssay() {
+            const valueInput = document.getElementById("essayValueField").value.trim();
+            const processInput = document.getElementById("essayProcessField").value.trim();
+            const currentQuest = evaluationQuestions[activeState.questionIndex];
+
+            if (valueInput === "") {
+                retroSoundLibrary.wrong();
+                playToastAlarm("Silakan masukkan hasil perhitungan akhir angka dahulu!");
+                return;
+            }
+
+            if (valueInput === currentQuest.correct) {
+                let bonusReward = 0;
+                if (processInput.length > 5) {
+                    bonusReward = 5; // Poin bonus karena menuliskan langkah pemikiran bersusun harian
+                }
+                applyCorrectReward(bonusReward);
+            } else {
+                applyWrongFeedback(`Hasil perhitungan yang benar adalah: ${currentQuest.correct}`);
+            }
+        }
+
+        function applyCorrectReward(bonus = 0) {
+            retroSoundLibrary.correct();
+            activeState.consecutiveStreak++;
+            const currentQuest = evaluationQuestions[activeState.questionIndex];
+            const basePoints = currentQuest.type === "mcq" ? 10 : 20;
+            const streakMultiplier = activeState.consecutiveStreak >= 3 ? 2 : 1;
+            const pointsAdded = (basePoints + bonus) * streakMultiplier;
+
+            activeState.score += pointsAdded;
+
+            // Ledakan kembang api bintang
+            launchStarConfetti();
+
+            document.getElementById("reactionEmoji").innerText = "🎉";
+            document.getElementById("reactionTitleText").innerText = "MISI POS BERHASIL!";
+            document.getElementById("reactionBodyText").innerHTML = `Luar biasa! Kak Riska memberikan nilai <b class="text-emerald-600">+${pointsAdded} Poin</b> untuk langkah penyelesaianmu!`;
+            
+            const card = document.getElementById("reactionCard");
+            card.className = "bg-white rounded-[2.5rem] p-8 border-8 border-emerald-500 max-w-sm w-full text-center shadow-2xl relative transform scale-100 opacity-100 transition-all duration-300";
+
+            activeState.modalActionType = "next";
+            displayReactionModal();
+        }
+
+        function applyWrongFeedback(solution) {
+            retroSoundLibrary.wrong();
+            activeState.consecutiveStreak = 0;
+
+            // Efek bergetar pada area game
+            const consoleBox = document.getElementById("mainQuestContainer");
+            consoleBox.classList.add("shake-active");
+            setTimeout(() => consoleBox.classList.remove("shake-active"), 400);
+
+            document.getElementById("reactionEmoji").innerText = "💡";
+            document.getElementById("reactionTitleText").innerText = "BELAJAR DARI KESALAHAN!";
+            document.getElementById("reactionBodyText").innerHTML = `Belum tepat. Kak Riska memberikan koreksi:<br><b class="text-amber-800">${solution}</b><br>Tinjau kembali coretan kertas bersusunmu!`;
+
+            const card = document.getElementById("reactionCard");
+            card.className = "bg-white rounded-[2.5rem] p-8 border-8 border-amber-400 max-w-sm w-full text-center shadow-2xl relative transform scale-100 opacity-100 transition-all duration-300";
+
+            activeState.modalActionType = "retry";
+            displayReactionModal();
+        }
+
+        function displayReactionModal() {
+            document.getElementById("reactionModalBox").classList.remove("hidden");
+            setTimeout(() => {
+                const card = document.getElementById("reactionCard");
+                card.style.transform = "scale(1)";
+                card.style.opacity = "1";
+            }, 50);
+        }
+
+        function advanceToNextQuest() {
+            const card = document.getElementById("reactionCard");
+            card.style.transform = "scale(0.9)";
+            card.style.opacity = "0";
+
+            setTimeout(() => {
+                document.getElementById("reactionModalBox").classList.add("hidden");
+
+                if (activeState.modalActionType === "next") {
+                    activeState.questionIndex++;
+                    if (activeState.questionIndex < evaluationQuestions.length) {
+                        loadActiveQuest();
+                    } else {
+                        finishQuestEvaluation();
+                    }
+                } else {
+                    loadActiveQuest();
+                }
+            }, 200);
+        }
+
+        function finishQuestEvaluation() {
+            retroSoundLibrary.jingle();
+
+            // Sembunyikan Area Interaksi Utama
+            document.getElementById("mainQuestContainer").classList.add("hidden");
+            document.getElementById("printCertificateArea").classList.remove("hidden");
+
+            // Masukkan data ke Piagam
+            document.getElementById("certPlayerName").innerText = activeState.playerName;
+            document.getElementById("certTotalScore").innerText = `${activeState.score} Poin`;
+
+            let gradeTitle = "Inisiator Pembangunan Berkelanjutan 🍃";
+            if (activeState.score >= 220) {
+                gradeTitle = "Gelar: Master Penyelamat Desa Hijau 👑";
+            } else if (activeState.score >= 150) {
+                gradeTitle = "Gelar: Pejuang Konservasi Mandiri 🎒";
+            }
+            document.getElementById("certAchievementGelar").innerText = gradeTitle;
+
+            // Tombol Kontrol Evaluasi Akhir
+            const actionDiv = document.createElement("div");
+            actionDiv.className = "mt-6 flex gap-3 justify-center max-w-md mx-auto print:hidden";
+            actionDiv.innerHTML = `
+                <button onclick="window.print()" class="bubble-btn-green text-white font-extrabold py-3 px-5 rounded-2xl shadow-lg flex-1">
+                    <i class="fa-solid fa-print"></i> Cetak Hasil Evaluasi
+                </button>
+                <button onclick="resetQuestGame()" class="bubble-btn-amber text-yellow-950 font-extrabold py-3 px-5 rounded-2xl shadow-lg flex-1">
+                    <i class="fa-solid fa-arrow-rotate-left"></i> Evaluasi Ulang
+                </button>
+            `;
+            document.getElementById("printCertificateArea").appendChild(actionDiv);
+        }
+
+        function resetQuestGame() {
+            location.reload();
+        }
+
+        function drawQuestPathMap(type) {
+            mapCtx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
+
+            // Background Peta Langit-Rumput
+            mapCtx.fillStyle = "#f0fdf4"; // Latar hijau rumput
+            mapCtx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
+
+            // Garis pembagi jalur / path petualangan (15 titik)
+            mapCtx.strokeStyle = "#a7f3d0";
+            mapCtx.lineWidth = 6;
+            mapCtx.lineCap = "round";
+            mapCtx.lineJoin = "round";
+            mapCtx.beginPath();
+            mapCtx.moveTo(40, 40);
+            mapCtx.lineTo(150, 40);
+            mapCtx.lineTo(290, 80);
+            mapCtx.lineTo(290, 160);
+            mapCtx.lineTo(150, 160);
+            mapCtx.lineTo(40, 120);
+            mapCtx.stroke();
+
+            // Gambar titik pos / node (15 Pos)
+            for (let i = 0; i < 15; i++) {
+                let nodeX = 40 + (i * 20) % 250;
+                let nodeY = 40 + Math.floor(i / 3) * 35;
+
+                // Mempercantik koordinat node agar dinamis berliku
+                if (i >= 5 && i < 10) {
+                    nodeX = 280 - ((i - 5) * 22);
+                    nodeY = 80 + (i - 5) * 15;
+                } else if (i >= 10) {
+                    nodeX = 40 + ((i - 10) * 24);
+                    nodeY = 150 + Math.sin(i) * 12;
+                }
+
+                if (i < activeState.questionIndex) {
+                    mapCtx.fillStyle = "#059669"; // Pos yang sudah dilewati
+                } else if (i === activeState.questionIndex) {
+                    mapCtx.fillStyle = "#fbbf24"; // Pos aktif saat ini
+                } else {
+                    mapCtx.fillStyle = "#cbd5e1"; // Pos yang belum terbuka
+                }
+
+                mapCtx.beginPath();
+                mapCtx.arc(nodeX, nodeY, i === activeState.questionIndex ? 10 : 7, 0, Math.PI * 2);
+                mapCtx.fill();
+
+                // Tambahan border pada pos aktif
+                if (i === activeState.questionIndex) {
+                    mapCtx.strokeStyle = "#451a03";
+                    mapCtx.lineWidth = 2;
+                    mapCtx.stroke();
+                }
+            }
+
+            // Gambar dekorasi visual ikon harian sesuai pos evaluasi
+            mapCtx.fillStyle = "#15803d";
+            mapCtx.font = "bold 13px 'Fredoka'";
+            mapCtx.textAlign = "center";
+
+            if (type === "numbers_esd") {
+                mapCtx.fillText("SDN Mekarmukti 02", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🏫🌱🔢", mapCanvas.width / 2, 110);
+            } else if (type === "recycling_cardboard") {
+                mapCtx.fillText("Pilar Daur Ulang", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("📦♻️🚚", mapCanvas.width / 2, 110);
+            } else if (type === "oranges_sharing") {
+                mapCtx.fillText("Bagi Kudapan Organik", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🍊🤝👦", mapCanvas.width / 2, 110);
+            } else if (type === "wildlife_books") {
+                mapCtx.fillText("Kampanye Satwa Langka", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🦁📖🖍️", mapCanvas.width / 2, 110);
+            } else if (type === "organic_fertilizer") {
+                mapCtx.fillText("Pupuk Kompos Organik", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🪴🧺🪱", mapCanvas.width / 2, 110);
+            } else if (type === "math_relation") {
+                mapCtx.fillText("Rumus Hasil Seimbang", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("⚖️➕➖", mapCanvas.width / 2, 110);
+            } else if (type === "jungle_steps") {
+                mapCtx.fillText("Langkah Mundur Hutan", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🚶🐒📏", mapCanvas.width / 2, 110);
+            } else if (type === "blackboard_math") {
+                mapCtx.fillText("Operasi Hitung Campuran", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🧮🖍️🏫", mapCanvas.width / 2, 110);
+            } else if (type === "story_translation") {
+                mapCtx.fillText("Toko Kaca Bekas", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🍾🥛♻️", mapCanvas.width / 2, 110);
+            } else if (type === "counting_methods") {
+                mapCtx.fillText("Kerikil & Kertas Bersusun", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🪨📝✏️", mapCanvas.width / 2, 110);
+            } else if (type === "river_cleaning") {
+                mapCtx.fillText("Aksi Bersih Sungai", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("💧🧴🗑️", mapCanvas.width / 2, 110);
+            } else if (type === "math_subtraction") {
+                mapCtx.fillText("Operasi Pengurangan", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("📉🖍️🧱", mapCanvas.width / 2, 110);
+            } else if (type === "local_market") {
+                mapCtx.fillText("Belanja Buah Tradisional", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("🛍️🍌🥭", mapCanvas.width / 2, 110);
+            } else if (type === "classroom_library") {
+                mapCtx.fillText("Buku Pelestarian Alam", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("📖🌍📚", mapCanvas.width / 2, 110);
+            } else if (type === "compost_scale") {
+                mapCtx.fillText("Timbangan Bahan Kompos", mapCanvas.width / 2, 25);
+                mapCtx.font = "38px Arial";
+                mapCtx.fillText("⚖️🍂🍎", mapCanvas.width / 2, 110);
+            }
+        }
+
+        const confettiCanvas = document.getElementById("confettiCanvas");
+        const confettiCtx = confettiCanvas.getContext("2d");
+        let confettiArray = [];
+
+        function autoResizeConfettiCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", autoResizeConfettiCanvas);
+        autoResizeConfettiCanvas();
+
+        function launchStarConfetti() {
+            confettiArray = [];
+            for (let i = 0; i < 65; i++) {
+                confettiArray.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * confettiCanvas.height - confettiCanvas.height,
+                    size: Math.random() * 8 + 6,
+                    color: `hsl(${Math.random() * 60 + 110}, 100%, 60%)`, // Variasi warna hijau & kuning ceria
+                    speedX: Math.random() * 4 - 2,
+                    speedY: Math.random() * 4 + 4,
+                    rotationAngle: Math.random() * 360,
+                    rotationSpeed: Math.random() * 4 - 2
+                });
+            }
+            animateConfettiCycle();
+        }
+
+        function animateConfettiCycle() {
+            if (confettiArray.length === 0) return;
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            let stillActive = false;
+
+            confettiArray.forEach(p => {
+                if (p.y < confettiCanvas.height) {
+                    stillActive = true;
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    p.rotationAngle += p.rotationSpeed;
+
+                    confettiCtx.save();
+                    confettiCtx.translate(p.x, p.y);
+                    confettiCtx.rotate((p.rotationAngle * Math.PI) / 180);
+                    confettiCtx.fillStyle = p.color;
+                    
+                    // Gambar Bintang Kecil
+                    confettiCtx.beginPath();
+                    for (let i = 0; i < 5; i++) {
+                        confettiCtx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * p.size, Math.sin((18 + i * 72) * Math.PI / 180) * p.size);
+                        confettiCtx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * (p.size / 2), Math.sin((54 + i * 72) * Math.PI / 180) * (p.size / 2));
+                    }
+                    confettiCtx.closePath();
+                    confettiCtx.fill();
+                    confettiCtx.restore();
+                }
+            });
+
+            if (stillActive) {
+                requestAnimationFrame(animateConfettiCycle);
+            } else {
+                confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
